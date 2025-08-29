@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cardápio Integrado</title>
+<style>
+  body { font-family: 'Arial', sans-serif; margin: 0; background: #d0f0ee; }
+  header { background: #ecb60367; color: #000; padding: 15px; text-align: center; }
+
+  /* Layout geral em 2 colunas */
+  .main {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 30px;
+    padding: 20px;
+    max-width: 1200px;
+    margin: auto;
+  }
+
+  /* Área do cardápio (centro) */
+  .menu {
+    flex: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+  }
+  .produto {
+    background: #fff;
+    border-radius: 10px;
+    padding: 15px;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .produto:hover { background: #ffc107; color: #fff; }
+
+  /* Área do formulário (direita) */
+  .form-area {
+    flex: 1;
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+  .form-area input {
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+  }
+  .resumo {
+    margin-top: 20px;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 5px;
+    background: #28a745;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  button:hover { background: #218838; }
+</style>
+</head>
+<body>
+<header><h1>Cardápio Integrado</h1></header>
+
+<div class="main">
+  <!-- Cardápio no centro -->
+  <div class="menu" id="menuProdutos"></div>
+
+  <!-- Form + Resumo à direita -->
+  <div class="form-area">
+    <input id="nome" placeholder="Seu nome">
+    <input id="endereco" placeholder="Endereço">
+    <input id="numero" placeholder="Número">
+    <input id="bairro" placeholder="Bairro">
+    <input id="referencia" placeholder="Ponto de Referência">
+
+    <div class="resumo">
+      <h3>Resumo do Pedido</h3>
+      <ul id="itensResumo"></ul>
+      <p><b>Total:</b> R$ <span id="totalPedido">0.00</span></p>
+      <button id="btnEnviar">Enviar Pedido</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+import { getFirestore, addDoc, collection } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+
+// Config Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyCMDBPlMBqJgEuDIF2ARhUwaWE6HXrcmi4",
+  authDomain: "lancheria-sid.firebaseapp.com",
+  projectId: "lancheria-sid",
+  storageBucket: "lancheria-sid.firebasestorage.app",
+  messagingSenderId: "510552718304",
+  appId: "1:510552718304:web:aed0dd21f3bc8f95a8c985",
+  measurementId: "G-NZ5XDQLHD1"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// Lista de produtos
+const produtos = [
+  { nome: "Pizza Calabresa", preco: 35 },
+  { nome: "Hambúrguer", preco: 20 },
+  { nome: "Coca-Cola 2L", preco: 8 },
+  { nome: "Suco Laranja", preco: 5 },
+  { nome: "Batata Frita", preco: 10 }
+];
+
+let pedido = [];
+
+const menuDiv = document.getElementById("menuProdutos");
+const itensResumo = document.getElementById("itensResumo");
+const totalPedido = document.getElementById("totalPedido");
+
+// Criar botões de produtos
+produtos.forEach(prod => {
+  const btn = document.createElement("div");
+  btn.className = "produto";
+  btn.innerHTML = `${prod.nome}<br>R$ ${prod.preco.toFixed(2)}`;
+  btn.addEventListener("click", () => adicionarProduto(prod));
+  menuDiv.appendChild(btn);
+});
+
+function adicionarProduto(prod) {
+  const itemExistente = pedido.find(p => p.nome === prod.nome);
+  if(itemExistente) itemExistente.qtd += 1;
+  else pedido.push({ ...prod, qtd: 1 });
+  atualizarResumo();
+}
+
+function atualizarResumo() {
+  itensResumo.innerHTML = "";
+  let total = 0;
+  pedido.forEach(item => {
+    itensResumo.innerHTML += `<li>${item.qtd}x ${item.nome} - R$ ${(item.qtd*item.preco).toFixed(2)}</li>`;
+    total += item.qtd*item.preco;
+  });
+  totalPedido.innerText = total.toFixed(2);
+}
+
+// Enviar pedido
+document.getElementById("btnEnviar").addEventListener("click", async () => {
+  const nomeCliente = document.getElementById("nome").value;
+  const endereco = document.getElementById("endereco").value;
+  const numero = document.getElementById("numero").value;
+  const bairro = document.getElementById("bairro").value;
+  const referencia = document.getElementById("referencia").value;
+
+  if(!nomeCliente || !endereco || !numero || !bairro || !referencia || pedido.length===0) { 
+    alert("Preencha todos os campos e escolha produtos!"); 
+    return; 
+  }
+
+  await addDoc(collection(db, "pedidos"), {
+    cliente: nomeCliente,
+    endereco: endereco,
+    numero: numero,
+    bairro: bairro,
+    referencia: referencia,
+    itens: pedido,
+    total: pedido.reduce((a,b)=>a+b.qtd*b.preco,0),
+    data: new Date().toISOString(),
+    status: "novo"
+  });
+
+  alert("Pedido enviado!");
+  pedido = [];
+  atualizarResumo();
+});
+</script>
+</body>
+</html>
